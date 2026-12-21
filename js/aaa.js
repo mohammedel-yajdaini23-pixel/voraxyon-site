@@ -42,21 +42,16 @@
 
   /* ---------- 3. Scramble ---------- */
   const GL = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#/<>";
-  const scramble = (el, to, dur = 650) => {
+  const revealText = (el, delay = 0, dur = 480) => {
     if (!el) return;
-    const t0 = performance.now(), n = to.length;
-    cancelAnimationFrame(el.__sc);
-    const step = now => {
-      const k = Math.min(1, (now - t0) / dur);
-      let out = "";
-      for (let i = 0; i < n; i++) {
-        const c = to[i];
-        out += (c === " " || c === ":" || i < k * n * 1.15 - 2) ? c : GL[(Math.random() * GL.length) | 0];
-      }
-      el.textContent = out;
-      if (k < 1) el.__sc = requestAnimationFrame(step); else el.textContent = to;
-    };
-    el.__sc = requestAnimationFrame(step);
+    if (el.__anim) el.__anim.cancel();
+    el.__anim = el.animate(
+      [
+        { opacity: 0, transform: "translate3d(0, 12px, 0)" },
+        { opacity: 1, transform: "translate3d(0, 0, 0)" }
+      ],
+      { duration: dur, delay, easing: "cubic-bezier(0.22, 1, 0.36, 1)", fill: "both" }
+    );
   };
 
   /* ---------- 1. WebGL hero ---------- */
@@ -85,15 +80,12 @@ void main(){
   vec2 c=u;
   vec2 d=c-M;float dl=length(d*vec2(R.x/R.y,1.));
   float vel=length(V);
-  c+=normalize(d+1e-4)*sin(dl*38.-T*3.)*exp(-dl*5.)*.006*(.25+vel*14.);
+  // clean frame: no water ripple distortion
   c=(c-.5)/z+.5;
   c+=(M-.5)*-.018;
-  float nn=fbm(c*3.+T*.05);
-  float edge=c.x*.55+nn*.45;
-  float m=smoothstep(edge-.16,edge+.16,p*1.32-.16);
-  vec2 w=vec2(nn-.5,fbm(c*3.+9.)-.5);
-  vec2 u0=c+w*.22*p, u1=c-w*.22*(1.-p);
-  float k=p*(1.-p)*.05+vel*.012+U*.0035;
+  float m=smoothstep(0.,1.,p);
+  vec2 u0=c, u1=c;
+  float k=0.;
   vec2 dir=normalize(vec2(1.,.35));
   vec3 A=S(t0,u0,s0,k,dir),B=S(t1,u1,s1,k,dir);
   vec3 col=mix(A,B,m);
@@ -196,8 +188,9 @@ void main(){
         go(i);
         window.dispatchEvent(new CustomEvent("vx:slide", { detail: { i } }));
         const g = ["01", "02"]; /* keep linter quiet */
-        scramble($("#hcTitle"), $("#hcTitle").textContent, 700);
-        scramble($("#hcKickerText"), $("#hcKickerText").textContent, 500);
+        revealText($("#hcKicker"), 0, 400);
+        revealText($("#hcTitle"), 40, 520);
+        revealText($("#hcSub"), 90, 540);
       }).observe(tabs, { subtree: true, attributes: true, attributeFilter: ["class"] });
 
       const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
@@ -206,7 +199,7 @@ void main(){
         if (!vis || document.hidden) return;
         const dt = Math.min(.25, (now - pt) / 1000); pt = now;
         if (++warm > 90) { acc += dt; if (++fr === 40) { if (acc / fr > .028 && qs > (ulT ? .75 : .5)) { qs -= .15; rs(); } acc = fr = 0; } }
-        if (prog < 1) prog = Math.min(1, (now - tStart) / 1500);
+        if (prog < 1) prog = Math.min(1, (now - tStart) / 750);
         const px = mx, py = my;
         mx += (tmx - mx) * .08; my += (tmy - my) * .08;
         vx += ((mx - px) * 60 - vx) * .2; vy += ((my - py) * 60 - vy) * .2;
